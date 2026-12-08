@@ -11,3 +11,9 @@ verify_jwt = false
 
 [functions.expire-pending-holds]
 verify_jwt = false
+
+[functions.approve-inquiry]
+verify_jwt = true
+
+[functions.create-agreement-link]
+verify_jwt = true
