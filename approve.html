@@ -75,6 +75,11 @@
     <h2>Approved!</h2>
     <p id="successText"></p>
   </div>
+
+  <div id="emailFailedState" class="hidden error">
+    <h2>Email did not send</h2>
+    <p id="emailFailedText"></p>
+  </div>
 </div>
 
 <script>
@@ -86,7 +91,7 @@
   const token = params.get('token');
 
   function showOnly(id){
-    ['loadingState','errorState','alreadyState','confirmState','successState'].forEach(s => {
+    ['loadingState','errorState','alreadyState','confirmState','successState','emailFailedState'].forEach(s => {
       document.getElementById(s).classList.toggle('hidden', s !== id);
     });
   }
@@ -147,10 +152,14 @@
       return;
     }
 
+    if(data.emailWarning){
+      showOnly('emailFailedState');
+      document.getElementById('emailFailedText').textContent = data.emailWarning;
+      return;
+    }
+
     showOnly('successState');
-    let msg = `Booking created for ${data.name} on ${data.date} at $${data.rate}. Their confirmation and agreement email is on its way.`;
-    if(data.emailWarning) msg = data.emailWarning;
-    document.getElementById('successText').textContent = msg;
+    document.getElementById('successText').textContent = `Booking created for ${data.name} on ${data.date} at $${data.rate}. Their confirmation and agreement email is on its way.`;
   }
 
   loadInquiry();

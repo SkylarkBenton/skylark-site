@@ -150,6 +150,9 @@
   .msg{ font-size:14px; margin-top:14px; padding:12px 14px; border-radius:8px; display:none; }
   .msg.success{ background:rgba(79,168,160,0.15); color:#8fd6cf; display:block; }
   .msg.error{ background:rgba(217,83,79,0.15); color:#f0938f; display:block; }
+  .field-error{ font-size:12px; margin-top:6px; color:#f0938f; }
+  .field-error[hidden]{ display:none; }
+  .field input.invalid{ border-color:rgba(217,83,79,0.9); }
 
   .date-rate{ font-family:'Oswald',sans-serif; font-size:16px; letter-spacing:0.5px; color:var(--chrome-lt); margin-top:8px; display:none; }
   .policy-note{ font-size:13px; color:var(--muted); line-height:1.6; margin:0 0 20px; }
@@ -397,9 +400,13 @@
     <p style="color:var(--muted);font-size:14px;margin-top:-10px;">Submit a request and we'll follow up to confirm — this doesn't book the date automatically.</p>
     <p class="policy-note">A 50% deposit is charged at signing, a $250 refundable damage hold hits a few days before your event, and rescheduling is free with 7+ days' notice. <a href="terms.html">Full terms</a></p>
 
-    <div class="field"><label>Name</label><input type="text" id="i_name" required></div>
+    <div class="field"><label for="i_name">Full name</label><input type="text" id="i_name" required autocomplete="name" placeholder="First and last name"></div>
     <div class="row2">
-      <div class="field"><label>Email</label><input type="email" id="i_email" required></div>
+      <div class="field">
+        <label for="i_email">Email</label>
+        <input type="email" id="i_email" required autocomplete="email" inputmode="email" placeholder="name@example.com" aria-describedby="i_email_error">
+        <div class="field-error" id="i_email_error" role="alert" hidden></div>
+      </div>
       <div class="field"><label>Phone</label><input type="tel" id="i_phone" required></div>
     </div>
     <div class="row2">
@@ -679,6 +686,28 @@
     }
   }
 
+  // Same rule as lib/inquiry-email.mjs and the inquiries_email_format_check migration.
+  function isRealEmail(value){
+    const email = String(value || '').trim();
+    return email.length <= 254 && /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(email);
+  }
+
+  function setEmailError(message){
+    const input = document.getElementById('i_email');
+    const err = document.getElementById('i_email_error');
+    if(message){
+      input.classList.add('invalid');
+      input.setAttribute('aria-invalid', 'true');
+      err.textContent = message;
+      err.hidden = false;
+    } else {
+      input.classList.remove('invalid');
+      input.removeAttribute('aria-invalid');
+      err.textContent = '';
+      err.hidden = true;
+    }
+  }
+
   async function submitInquiry(){
     const name = document.getElementById('i_name').value.trim();
     const email = document.getElementById('i_email').value.trim();
@@ -688,10 +717,20 @@
     const requestedDate = document.getElementById('i_date').value;
     const message = document.getElementById('i_message').value.trim();
     const msgEl = document.getElementById('formMsg');
+    const emailBad = !isRealEmail(email);
+    setEmailError(emailBad ? 'Enter a real email address, like name@example.com.' : '');
 
     if(!name || !email || !phone || !eventType || !guestCount || !requestedDate){
       msgEl.className = 'msg error';
       msgEl.textContent = 'Please fill in your name, email, phone, event type, guest count, and date.';
+      if(emailBad) document.getElementById('i_email').focus();
+      return;
+    }
+
+    if(emailBad){
+      msgEl.className = 'msg error';
+      msgEl.textContent = 'Enter a real email address, like name@example.com.';
+      document.getElementById('i_email').focus();
       return;
     }
 
@@ -722,6 +761,14 @@
     btn.textContent = 'Submit Request';
 
     if(error){
+      const detail = [error.message, error.details, error.hint].filter(Boolean).join(' ');
+      if(/inquiries_email_format_check/i.test(detail)){
+        setEmailError('Enter a real email address, like name@example.com.');
+        msgEl.className = 'msg error';
+        msgEl.textContent = 'Enter a real email address, like name@example.com.';
+        document.getElementById('i_email').focus();
+        return;
+      }
       msgEl.className = 'msg error';
       msgEl.textContent = 'Something went wrong — please call or message us directly.';
       return;
@@ -735,6 +782,7 @@
 
     msgEl.className = 'msg success';
     msgEl.textContent = "Thanks! We'll follow up shortly to confirm your date.";
+    setEmailError('');
     ['i_name','i_email','i_phone','i_event','i_guests','i_date','i_heard_about','i_message'].forEach(id => {
       document.getElementById(id).value = '';
     });
@@ -791,6 +839,15 @@
     const item = btn.closest('.faq-item');
     item.classList.toggle('open');
   }
+
+  document.getElementById('i_email').addEventListener('input', () => {
+    setEmailError('');
+    const msgEl = document.getElementById('formMsg');
+    if(msgEl.textContent.indexOf('real email') !== -1){
+      msgEl.className = 'msg';
+      msgEl.textContent = '';
+    }
+  });
 
   initCarousel();
   renderCalendar();
