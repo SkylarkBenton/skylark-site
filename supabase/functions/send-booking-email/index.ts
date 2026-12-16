@@ -80,13 +80,15 @@ function buildEmail(emailType: string, booking: any, settings: Record<string, an
   }
 
   if (emailType === 'review_request') {
+    const guestFirst = escapeHtml(String(booking.customer_name || '').trim().split(/\s+/)[0] || '') || 'there';
     return {
-      subject: `Thanks for celebrating with us at ${venueName}!`,
+      subject: 'Thanks from The Skylark',
       html: `
-        <p>Hi ${booking.customer_name || 'there'},</p>
-        <p>Thanks so much for hosting your event with us. We hope it was everything you hoped for.</p>
-        ${reviewLink ? `<p>If you have a minute, we'd love a review: <a href="${reviewLink}">${reviewLink}</a></p>` : ''}
-        <p>Hope to host you again soon!</p>
+        <p>Hey ${guestFirst},</p>
+        <p>Tim with The Skylark here. Thank you for celebrating with us at The Skylark. We loved having y'all, and I hope everything went just the way you wanted.</p>
+        ${reviewLink ? `<p>Would you mind leaving us a quick Google review? It helps other folks around here find us, and it only takes a minute:<br><a href="${escapeHtml(reviewLink)}">${escapeHtml(reviewLink)}</a></p>` : ''}
+        <p>And if you took any pictures from your event, we'd love to see a few. Just reply here and send them over. If you'd like your photographer credited when we share them, send me their name.</p>
+        <p>Thanks again,<br>Tim<br>The Skylark &middot; Benton, LA</p>
       `,
     };
   }
@@ -133,6 +135,12 @@ Deno.serve(async (req) => {
     if (!booking.customer_email) {
       return new Response(JSON.stringify({ error: 'No email on file for this booking' }), { status: 400, headers: corsHeaders });
     }
+    if (emailType === 'reminder' && booking.status === 'cancelled') {
+      return new Response(
+        JSON.stringify({ error: 'Booking cancelled: check-in reminder (door code) withheld', bookingId }),
+        { status: 409, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
+      );
+    }
     if (emailType === 'reminder' && !depositPaid(booking)) {
       return new Response(
         JSON.stringify({ error: 'Deposit not paid: check-in reminder (door code) withheld', bookingId }),
@@ -160,6 +168,8 @@ Deno.serve(async (req) => {
         to: booking.customer_email,
         subject: email.subject,
         html: email.html,
+        // Review-request replies go to the venue Gmail (approved by Tim 2026-12-16).
+        ...(emailType === 'review_request' ? { reply_to: 'skylarkbenton@gmail.com' } : {}),
       }),
     });
 
