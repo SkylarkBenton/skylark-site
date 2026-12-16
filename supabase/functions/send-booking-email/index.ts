@@ -162,6 +162,8 @@ Deno.serve(async (req) => {
         to: booking.customer_email,
         subject: email.subject,
         html: email.html,
+        // Review-request replies go to the venue Gmail (approved by Tim 2026-12-16).
+        ...(emailType === 'review_request' ? { reply_to: 'skylarkbenton@gmail.com' } : {}),
       }),
     });
 
