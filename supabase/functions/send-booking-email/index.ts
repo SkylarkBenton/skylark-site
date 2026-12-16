@@ -135,6 +135,12 @@ Deno.serve(async (req) => {
     if (!booking.customer_email) {
       return new Response(JSON.stringify({ error: 'No email on file for this booking' }), { status: 400, headers: corsHeaders });
     }
+    if (emailType === 'reminder' && booking.status === 'cancelled') {
+      return new Response(
+        JSON.stringify({ error: 'Booking cancelled: check-in reminder (door code) withheld', bookingId }),
+        { status: 409, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
+      );
+    }
     if (emailType === 'reminder' && !depositPaid(booking)) {
       return new Response(
         JSON.stringify({ error: 'Deposit not paid: check-in reminder (door code) withheld', bookingId }),
